@@ -144,12 +144,18 @@ class TestModelUtils:
         
         mock_model.parameters.return_value = [mock_param1, mock_param2]
         
+        # Ensure no peft_config attribute exists
+        if hasattr(mock_model, 'peft_config'):
+            delattr(mock_model, 'peft_config')
+        
         # Test without LoRA
         info = get_model_info(mock_model)
         
         assert info["num_parameters"] == 1000000
         assert info["num_trainable_parameters"] == 1000
-        assert info["model_size_mb"] == pytest.approx(12.0, rel=1e-2)  # (1000+2000)*4/1024/1024
+        # Calculate expected size: (1000+2000)*4/1024/1024 = 0.01171875 MB
+        expected_size = (1000 + 2000) * 4 / (1024 * 1024)
+        assert info["model_size_mb"] == pytest.approx(expected_size, rel=1e-2)
         assert info["lora_enabled"] is False
     
     def test_get_model_info_with_lora(self, mock_model):
@@ -170,7 +176,7 @@ class TestModelUtils:
         assert info["lora_enabled"] is True
         assert info["lora_config"] == {"test": "config"}
     
-    @patch('llm_finetuning.utils.model_utils.os.makedirs')
+    @patch('os.makedirs')
     def test_save_model_checkpoint(self, mock_makedirs, mock_model, mock_tokenizer):
         """Test model checkpoint saving."""
         # Mock model save method
@@ -188,7 +194,7 @@ class TestModelUtils:
     
     @patch('llm_finetuning.utils.model_utils.AutoTokenizer')
     @patch('llm_finetuning.utils.model_utils.AutoModelForCausalLM')
-    @patch('llm_finetuning.utils.model_utils.PeftModel')
+    @patch('peft.PeftModel')
     def test_load_model_checkpoint_with_lora(self, mock_peft_model, mock_model_class, mock_tokenizer_class):
         """Test loading model checkpoint with LoRA."""
         # Setup mocks
@@ -214,7 +220,7 @@ class TestModelUtils:
     
     @patch('llm_finetuning.utils.model_utils.AutoTokenizer')
     @patch('llm_finetuning.utils.model_utils.AutoModelForCausalLM')
-    @patch('llm_finetuning.utils.model_utils.PeftModel')
+    @patch('peft.PeftModel')
     def test_load_model_checkpoint_without_lora(self, mock_peft_model, mock_model_class, mock_tokenizer_class):
         """Test loading model checkpoint without LoRA."""
         # Setup mocks
